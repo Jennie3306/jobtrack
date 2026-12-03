@@ -1,0 +1,103 @@
+### JobTrack API - test requests for the VS Code "REST Client" extension.
+### Start the server first: php -S localhost:8000 -t public
+### Then click "Send Request" above each request, from top to bottom.
+
+@baseUrl = http://localhost:8000/api
+
+### 1. Health check
+GET {{baseUrl}}/health
+
+### 2. Log in (the token is saved automatically for the requests below)
+# @name login
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{"email": "demo@jobtrack.test", "password": "password123"}
+
+###
+@token = {{login.response.body.token}}
+
+### 3. Current user
+GET {{baseUrl}}/auth/me
+Authorization: Bearer {{token}}
+
+### 4. List applications (filter + sort + pagination)
+GET {{baseUrl}}/applications?status=applied&sort=deadline&page=1&per_page=10
+Authorization: Bearer {{token}}
+
+### 5. Search by company or position
+GET {{baseUrl}}/applications?q=intern
+Authorization: Bearer {{token}}
+
+### 6. Create an application (the new id is saved for the next requests)
+# @name created
+POST {{baseUrl}}/applications
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"company": "Test Company", "position": "Backend Intern", "status": "applied", "deadline": "2026-12-31"}
+
+###
+@newId = {{created.response.body.data.id}}
+
+### 7. Show one application
+GET {{baseUrl}}/applications/{{newId}}
+Authorization: Bearer {{token}}
+
+### 8. Partial update (PATCH): only the status changes
+PATCH {{baseUrl}}/applications/{{newId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"status": "interview"}
+
+### 9. Status history
+GET {{baseUrl}}/applications/{{newId}}/history
+Authorization: Bearer {{token}}
+
+### 10. Dashboard stats
+GET {{baseUrl}}/applications/stats
+Authorization: Bearer {{token}}
+
+### 11. Delete (expect 204 No Content)
+DELETE {{baseUrl}}/applications/{{newId}}
+Authorization: Bearer {{token}}
+
+
+### ---------- Error cases ----------
+
+### E1. No token -> 401
+GET {{baseUrl}}/applications
+
+### E2. Missing required fields -> 422 with per-field errors
+POST {{baseUrl}}/applications
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"company": ""}
+
+### E3. Invalid status -> 422
+POST {{baseUrl}}/applications
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"company": "Acme", "position": "Intern", "status": "hired"}
+
+### E4. Not found -> 404
+GET {{baseUrl}}/applications/9999
+Authorization: Bearer {{token}}
+
+### E5. Wrong password -> 401
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{"email": "demo@jobtrack.test", "password": "wrong-password"}
+
+### E6. Email already registered -> 409
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{"name": "Demo", "email": "demo@jobtrack.test", "password": "password123"}
+
+### E7. Wrong method -> 405
+PUT {{baseUrl}}/health
